@@ -1,0 +1,21 @@
+data/orders.json
+data/policy.json
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.venv/
+
+# my private notes (video script and walkthrough), not part of the submission
+VIDEO_SCRIPT.md
+WALKTHROUGH.md
+
+# the challenge brief is marked confidential: keep it out of the public repository
+*.pdf
+
+# local tooling that is not part of this problem
+node_modules/
+package.json
+package-lock.json
+*.mjs
+/git
