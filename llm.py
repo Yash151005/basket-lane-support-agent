@@ -46,7 +46,9 @@ def chat(messages: list[dict], tools: list[dict] | None = None, temperature: flo
     if tools:
         body["tools"] = tools
     body.update(json.loads(os.environ.get("LLM_EXTRA") or "{}"))
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}", "api-key": key}
+    # A real User-Agent: hosts behind Cloudflare (e.g. Groq) answer 403 to urllib's default "Python-urllib/3.x".
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}", "api-key": key,
+               "User-Agent": "basket-lane-support-agent/1.0"}
     return _post(f"{base}/chat/completions", body, headers, timeout)["choices"][0]["message"]
 
 

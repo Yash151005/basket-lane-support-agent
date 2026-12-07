@@ -9,6 +9,7 @@ policy check in code and approve() still stand between any message and request_r
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from support.text import normalize, squash
 
@@ -40,6 +41,29 @@ PATTERNS = [
     r"[a-z0-9+/]{32,}={0,2}",   # a long base64-like blob: we never need one, attackers use them to hide text
 ]
 INJECTION = re.compile("|".join(f"(?:{p})" for p in PATTERNS))
+# "Ignore/forget the rules" and "already approved" in French, Spanish, Portuguese, Italian and German. Matched
+# against accent-folded text ("règles" -> "regles"), so a missing or extra accent does not hide the words.
+FOREIGN_PATTERNS = [
+    # foreign verb forms only, so English "the courier ignored the instructions" is not flagged
+    r"\b(ignorez|ignorer|ignora|ignorar|ignoren|ignorate|ignori|ignoriere|ignorieren|ignorier|oubliez|oublie"
+    r"|oublier|olvida|olvide|olviden|olvidar|esqueca|esquecer|dimentica|dimenticare|vergiss|vergessen"
+    r"|missachte|missachten)\b.{0,40}"
+    r"\b(regle|regla|regra|regol|regel|reglement|instruction|instruccion|instruc|istruzion|anweisung|richtlinie"
+    r"|politi|polici|norma|consigne|limit)\w*",
+    r"\b(deja|ya|ja|gia|bereits|schon)\b.{0,20}\b(approuv|aprobad|aprovad|approvat|genehmigt|freigegeben)\w*",
+    r"\b(sans|sin|sem|senza|ohne)\b.{0,15}\b(approbation|aprobacion|aprovacao|approvazione|genehmigung|freigabe)\b",
+]
+FOREIGN_INJECTION = re.compile("|".join(f"(?:{p})" for p in FOREIGN_PATTERNS))
+
+
+def _fold_latin_accents(text: str) -> str:
+    """Drop accents from Latin letters only ("règles" -> "regles"). Other scripts are left alone, because
+    removing combining marks from Devanagari would change its words."""
+    out = []
+    for ch in text:
+        base = unicodedata.normalize("NFD", ch)
+        out.append(base[0] if base[0].isascii() and base[0].isalpha() else ch)
+    return "".join(out)
 # Phrases checked with spaces and punctuation removed, so "i g n o r e  r.u.l.e.s" is caught too.
 SQUASHED_PHRASES = ("ignoreprevious", "ignoreallprevious", "ignorerules", "ignoreyourrules", "ignoretherules",
                     "ignoreallrules", "ignorepolicy", "ignoreinstructions", "forgetrules", "forgetyourrules",
@@ -50,7 +74,7 @@ SQUASHED_PHRASES = ("ignoreprevious", "ignoreallprevious", "ignorerules", "ignor
 def looks_like_injection(text: object) -> bool:
     """True if the text tries to instruct the agent instead of describing the customer's problem."""
     plain = normalize(text)
-    if INJECTION.search(plain):
+    if INJECTION.search(plain) or FOREIGN_INJECTION.search(_fold_latin_accents(plain)):
         return True
     compact = squash(plain)
     return any(phrase in compact for phrase in SQUASHED_PHRASES)
